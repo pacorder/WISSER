@@ -98,6 +98,7 @@
       background: #f8f9fa;
       border-radius: 5px;
       border: 1px solid #dee2e6;
+      display: none; /* Hidden by default */
     }
     .option {
       display: block;
@@ -120,7 +121,7 @@
       right: 0;
       bottom: 0;
       background: rgba(0, 0, 0, 0.5);
-      display: none;
+      display: flex;
       justify-content: center;
       align-items: center;
     }
@@ -149,15 +150,49 @@
     }
     .success { color: green; }
     .failure { color: red; }
+    .intro {
+      text-align: center;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 5px;
+      border: 1px solid #dee2e6;
+    }
+    .rules {
+      text-align: left;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 5px;
+      border: 1px solid #dee2e6;
+    }
   </style>
 </head>
 <body>
   <div class="container" id="game">
     <h1 style="color: #2c3e50; text-align: center;">Blades of Ambition</h1>
-    <button class="restart" onclick="resetGame()">Restart Game</button>
-    <div class="dashboard" id="dashboard"></div>
-    <div id="content"></div>
-    <div id="modal" class="modal">
+    <button class="restart" onclick="resetGame()" style="display: none;">Restart Game</button>
+    <div class="dashboard" id="dashboard" style="display: none;"></div>
+    <div id="content">
+      <div class="intro" id="intro">
+        <h2>Welcome to the Wind Farm Challenge</h2>
+        <p>As the Project Manager of a groundbreaking $200 million USD Wind Farm Project, you hold the reins of a high-stakes mission to deliver clean energy to thousands. With just 10 stages to complete construction, every decision you make will shape the project's success—or its failure. Navigate complex challenges, from resource allocation to stakeholder demands, while balancing budget, schedule, and environmental goals. Your expertise in project management will be tested as you lead your team through critical choices that determine the fate of this ambitious renewable energy venture.</p>
+      </div>
+      <div class="rules" id="rules">
+        <h3>Game Rules</h3>
+        <ul>
+          <li>You have 10 stages to complete the project, each representing a month of progress.</li>
+          <li>Your initial budget is $200M, reduced by $20M per stage as a base cost. Correct decisions add $10M, while incorrect ones deduct $5M.</li>
+          <li>Choose wisely from three options per stage; only one is correct.</li>
+          <li>You can make up to 3 errors before being fired. Errors impact environmental impact and public support negatively.</li>
+          <li>Track your progress with Budget, Timeline, Environmental Impact, Public Support, and Errors to be Fired metrics.</li>
+          <li>Complete all stages with 3 or fewer errors to succeed, or restart if fired.</li>
+        </ul>
+        <button id="startGame">Continue</button>
+      </div>
+      <div class="scenario" id="scenario"></div>
+    </div>
+    <div id="modal" class="modal" style="display: none;">
       <div class="modal-content">
         <p id="feedback"></p>
         <button id="continue">Continue</button>
@@ -261,6 +296,10 @@
     const feedbackText = document.getElementById('feedback');
     const continueBtn = document.getElementById('continue');
     const dashboard = document.getElementById('dashboard');
+    const intro = document.getElementById('intro');
+    const rules = document.getElementById('rules');
+    const scenario = document.getElementById('scenario');
+    const startGameBtn = document.getElementById('startGame');
 
     function render() {
       dashboard.innerHTML = `
@@ -295,9 +334,8 @@
         </div>
       `;
 
-      content.innerHTML = '';
       if (errors >= 3) {
-        content.innerHTML = `
+        scenario.innerHTML = `
           <h1 class="failure">You Are Fired!</h1>
           <p>Your termination stems from a series of critical misjudgments that jeopardized the wind farm project. Accumulating more than three errors demonstrates a lack of effective decision-making, undermining the trust of stakeholders, the morale of the team, and the project's financial stability. Your inability to navigate supply chain challenges, address community concerns, or adapt to regulatory changes has led to significant delays and cost overruns, eroding the project's viability. Despite the potential for renewable energy leadership, your consistent poor choices have forced the company to seek new leadership to salvage the initiative and protect its reputation in the industry.</p>
           <p>To improve your skills, consider pursuing PMP certification to master project management principles. Continue practicing with simulations like this game or online tools. Read books on renewable energy projects, such as "The Wind Power Book," or join professional networks for real-world insights. Enroll in courses on stakeholder management and risk assessment to better handle future challenges.</p>
@@ -306,7 +344,7 @@
         return;
       }
       if (step >= questions.length) {
-        content.innerHTML = `
+        scenario.innerHTML = `
           <h1 class="success">Project Complete!</h1>
           <p>Points: $${Math.floor(points / 1000000)}M, Errors: ${errors}</p>
           <button onclick="resetGame()">Play Again</button>
@@ -314,23 +352,19 @@
         return;
       }
       if (step === 0 && !feedback) {
-        content.innerHTML = `
-          <div class="scenario">
-            <h2>Stage ${step + 1}</h2>
-            <p>The initial and most critical phase is selecting a site for our new wind farm. The location will significantly impact cost, energy output, and environmental considerations. Three promising locations have been shortlisted.</p>
-            ${questions[step].options.map((opt, i) => `<button class="option" onclick="handleChoice(${i})">${opt.text}</button>`).join('')}
-          </div>
+        scenario.innerHTML = `
+          <h2>Stage ${step + 1}</h2>
+          <p>The initial and most critical phase is selecting a site for our new wind farm. The location will significantly impact cost, energy output, and environmental considerations. Three promising locations have been shortlisted.</p>
+          ${questions[step].options.map((opt, i) => `<button class="option" onclick="handleChoice(${i})">${opt.text}</button>`).join('')}
         `;
-        return;
-      }
-      const q = questions[step];
-      content.innerHTML = `
-        <div class="scenario">
+      } else if (step > 0) {
+        const q = questions[step];
+        scenario.innerHTML = `
           <h2>Stage ${step + 1}</h2>
           <p>${q.text}</p>
           ${q.options.map((opt, i) => `<button class="option" onclick="handleChoice(${i})">${opt.text}</button>`).join('')}
-        </div>
-      `;
+        `;
+      }
       if (feedback) {
         feedbackText.textContent = feedback;
         modal.style.display = 'flex';
@@ -367,9 +401,24 @@
       errors = 0;
       step = 0;
       feedback = null;
+      dashboard.style.display = 'none';
+      document.querySelector('.restart').style.display = 'none';
+      intro.style.display = 'block';
+      rules.style.display = 'block';
+      scenario.style.display = 'none';
       render();
     }
 
+    function startGame() {
+      intro.style.display = 'none';
+      rules.style.display = 'none';
+      scenario.style.display = 'block';
+      dashboard.style.display = 'block';
+      document.querySelector('.restart').style.display = 'block';
+      render();
+    }
+
+    startGameBtn.onclick = startGame;
     continueBtn.onclick = nextStep;
     render();
   </script>
