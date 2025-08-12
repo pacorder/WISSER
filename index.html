@@ -1,0 +1,377 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blades of Ambition</title>
+  <style>
+    body {
+      background: #e6f0fa;
+      font-family: Arial, sans-serif;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding-top: 20px;
+    }
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      max-width: 800px;
+      width: 100%;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+    .dashboard {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .row {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+    .metric {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 5px;
+      text-align: center;
+      border: 1px solid #dee2e6;
+      width: 200px;
+    }
+    .metric progress {
+      width: 100%;
+      height: 10px;
+      margin-top: 5px;
+    }
+    .metric .label {
+      color: #6c757d;
+      font-size: 0.9em;
+    }
+    .scenario {
+      margin-bottom: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 5px;
+      border: 1px solid #dee2e6;
+    }
+    .option {
+      display: block;
+      margin: 10px 0;
+      padding: 10px;
+      background: #fff;
+      border: 1px solid #ced4da;
+      border-radius: 5px;
+      cursor: pointer;
+      text-align: left;
+      color: #000;
+    }
+    .option:hover {
+      background: #e9ecef;
+    }
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background: white;
+      padding: 20px;
+      border-radius: 5px;
+      max-width: 400px;
+      text-align: center;
+    }
+    button {
+      padding: 10px 20px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    .restart {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+    }
+    .success { color: green; }
+    .failure { color: red; }
+  </style>
+</head>
+<body>
+  <div class="container" id="game">
+    <h1 style="color: #2c3e50; text-align: center;">Blades of Ambition</h1>
+    <button class="restart" onclick="resetGame()">Restart Game</button>
+    <div class="dashboard" id="dashboard"></div>
+    <div id="content"></div>
+    <div id="modal" class="modal">
+      <div class="modal-content">
+        <p id="feedback"></p>
+        <button id="continue">Continue</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const questions = [
+      {
+        text: "Supply chain delays threaten your wind farm timeline. What’s your approach?",
+        options: [
+          { text: "Wait for suppliers to resolve issues.", correct: false, feedback: "Incorrect. Delays worsen. +1 error." },
+          { text: "Switch to a single supplier.", correct: false, feedback: "Incorrect. Increases risk. +1 error." },
+          { text: "Negotiate with suppliers for faster delivery.", correct: true, feedback: "Correct! Keeps project on track. +10 points." }
+        ]
+      },
+      {
+        text: "Community raises concerns about turbine noise. How do you respond?",
+        options: [
+          { text: "Offer compensation without discussion.", correct: false, feedback: "Incorrect. Avoids root issue. +1 error." },
+          { text: "Hold a meeting with data on noise levels.", correct: true, feedback: "Correct! Builds trust. +10 points." },
+          { text: "Ignore concerns as minor.", correct: false, feedback: "Incorrect. Escalates opposition. +1 error." }
+        ]
+      },
+      {
+        text: "Team struggles with unclear roles. What do you do?",
+        options: [
+          { text: "Assign more tasks to top performers.", correct: false, feedback: "Incorrect. Overloads staff. +1 error." },
+          { text: "Let team self-organize.", correct: false, feedback: "Incorrect. Risks confusion. +1 error." },
+          { text: "Define roles and responsibilities clearly.", correct: true, feedback: "Correct! Boosts efficiency. +10 points." }
+        ]
+      },
+      {
+        text: "Budget overruns are detected. How do you address this?",
+        options: [
+          { text: "Cut corners on materials.", correct: false, feedback: "Incorrect. Compromises quality. +1 error." },
+          { text: "Ignore until next review.", correct: false, feedback: "Incorrect. Risks escalation. +1 error." },
+          { text: "Review and optimize resource allocation.", correct: true, feedback: "Correct! Controls costs. +10 points." }
+        ]
+      },
+      {
+        text: "A key engineer leaves the project. What’s your plan?",
+        options: [
+          { text: "Delay project until replacement is found.", correct: false, feedback: "Incorrect. Disrupts timeline. +1 error." },
+          { text: "Redistribute tasks among current team.", correct: false, feedback: "Incorrect. Overburdens staff. +1 error." },
+          { text: "Recruit a replacement with similar expertise.", correct: true, feedback: "Correct! Maintains capability. +10 points." }
+        ]
+      },
+      {
+        text: "Stakeholders demand faster progress. How do you respond?",
+        options: [
+          { text: "Ignore their demands.", correct: false, feedback: "Incorrect. Damages trust. +1 error." },
+          { text: "Promise faster delivery without a plan.", correct: false, feedback: "Incorrect. Sets unrealistic goals. +1 error." },
+          { text: "Explain timeline with risk assessment.", correct: true, feedback: "Correct! Manages expectations. +10 points." }
+        ]
+      },
+      {
+        text: "A turbine design flaw is found. What’s your action?",
+        options: [
+          { text: "Proceed with current design.", correct: false, feedback: "Incorrect. Risks failure. +1 error." },
+          { text: "Blame the engineering team.", correct: false, feedback: "Incorrect. Harms morale. +1 error." },
+          { text: "Collaborate with engineers to fix design.", correct: true, feedback: "Correct! Ensures quality. +10 points." }
+        ]
+      },
+      {
+        text: "Local regulations change mid-project. What do you do?",
+        options: [
+          { text: "Continue without changes.", correct: false, feedback: "Incorrect. Risks penalties. +1 error." },
+          { text: "Pause project indefinitely.", correct: false, feedback: "Incorrect. Delays progress. +1 error." },
+          { text: "Assess impact and adjust plans.", correct: true, feedback: "Correct! Ensures compliance. +10 points." }
+        ]
+      },
+      {
+        text: "Team morale drops due to long hours. How do you address it?",
+        options: [
+          { text: "Ignore morale issues.", correct: false, feedback: "Incorrect. Risks burnout. +1 error." },
+          { text: "Increase overtime pay.", correct: false, feedback: "Incorrect. Doesn’t address root cause. +1 error." },
+          { text: "Introduce breaks and recognition programs.", correct: true, feedback: "Correct! Boosts morale. +10 points." }
+        ]
+      },
+      {
+        text: "A media outlet questions project safety. What’s your response?",
+        options: [
+          { text: "Deny all concerns publicly.", correct: false, feedback: "Incorrect. Appears defensive. +1 error." },
+          { text: "Avoid media engagement.", correct: false, feedback: "Incorrect. Fuels skepticism. +1 error." },
+          { text: "Share safety data and invite inspection.", correct: true, feedback: "Correct! Builds credibility. +10 points." }
+        ]
+      }
+    ];
+
+    const totalStages = questions.length;
+    const baseDeductionPerStage = 200000000 / totalStages; // 20M per stage in cents
+
+    let points = 200000000; // $200M budget in cents
+    let errors = 0;
+    let step = 0;
+    let feedback = null;
+
+    const content = document.getElementById('content');
+    const modal = document.getElementById('modal');
+    const feedbackText = document.getElementById('feedback');
+    const continueBtn = document.getElementById('continue');
+    const dashboard = document.getElementById('dashboard');
+
+    function render() {
+      dashboard.innerHTML = `
+        <div class="row">
+          <div class="metric">
+            <div class="label">Errors to be Fired</div>
+            <div>${3 - errors}</div>
+            <progress value="${(3 - errors) / 3}" max="1" style="color: red;"></progress>
+          </div>
+          <div class="metric">
+            <div class="label">Timeline</div>
+            <div>${step} Months</div>
+            <progress value="${step / totalStages}" max="1"></progress>
+          </div>
+        </div>
+        <div class="row">
+          <div class="metric">
+            <div class="label">Budget</div>
+            <div>$${Math.floor(points / 1000000)}M Remaining Capital</div>
+            <progress value="${points / 200000000}" max="1"></progress>
+          </div>
+          <div class="metric">
+            <div class="label">Environmental Impact</div>
+            <div>${errors * 10}/100 Lower is better</div>
+            <progress value="${1 - (errors * 10) / 100}" max="1" style="color: green;"></progress>
+          </div>
+          <div class="metric">
+            <div class="label">Public Support</div>
+            <div>${100 - (errors * 10)}% Community Approval</div>
+            <progress value="${(100 - (errors * 10)) / 100}" max="1" style="color: green;"></progress>
+          </div>
+        </div>
+      `;
+
+      content.innerHTML = '';
+      if (errors >= 3) {
+        content.innerHTML = `
+          <h1 class="failure">You Are Fired!</h1>
+          <p>Your termination stems from a series of critical misjudgments that jeopardized the wind farm project. Accumulating more than three errors demonstrates a lack of effective decision-making, undermining the trust of stakeholders, the morale of the team, and the project's financial stability. Your inability to navigate supply chain challenges, address community concerns, or adapt to regulatory changes has led to significant delays and cost overruns, eroding the project's viability. Despite the potential for renewable energy leadership, your consistent poor choices have forced the company to seek new leadership to salvage the initiative and protect its reputation in the industry.</p>
+          <p>To improve your skills, consider pursuing PMP certification to master project management principles. Continue practicing with simulations like this game or online tools. Read books on renewable energy projects, such as "The Wind Power Book," or join professional networks for real-world insights. Enroll in courses on stakeholder management and risk assessment to better handle future challenges.</p>
+          <button onclick="resetGame()">Try Again</button>
+        `;
+        return;
+      }
+      if (step >= questions.length) {
+        content.innerHTML = `
+          <h1 class="success">Project Complete!</h1>
+          <p>Points: $${Math.floor(points / 1000000)}M, Errors: ${errors}</p>
+          <button onclick="resetGame()">Play Again</button>
+        `;
+        return;
+      }
+      if (step === 0 && !feedback) {
+        content.innerHTML = `
+          <div class="scenario">
+            <h2>Stage ${step + 1}</h2>
+            <p>The initial and most critical phase is selecting a site for our new wind farm. The location will significantly impact cost, energy output, and environmental considerations. Three promising locations have been shortlisted.</p>
+            ${questions[step].options.map((opt, i) => `<button class="option" onclick="handleChoice(${i})">${opt.text}</button>`).join('')}
+          </div>
+        `;
+        return;
+      }
+      const q = questions[step];
+      content.innerHTML = `
+        <div class="scenario">
+          <h2>Stage ${step + 1}</h2>
+          <p>${q.text}</p>
+          ${q.options.map((opt, i) => `<button class="option" onclick="handleChoice(${i})">${opt.text}</button>`).join('')}
+        </div>
+      `;
+      if (feedback) {
+        feedbackText.textContent = feedback;
+        modal.style.display = 'flex';
+      } else {
+        modal.style.display = 'none';
+      }
+    }
+
+    function handleChoice(index) {
+      const option = questions[step].options[index];
+      feedback = option.feedback;
+      if (option.correct) {
+        points += 10000000; // +$10M in cents
+      } else {
+        points -= 5000000; // -$5M in cents
+        errors += 1;
+      }
+      render();
+    }
+
+    function nextStep() {
+      if (feedback) {
+        feedback = null;
+        points -= baseDeductionPerStage; // Deduct base amount per stage
+        step += 1;
+      } else {
+        step += 1;
+      }
+      render();
+    }
+
+    function resetGame() {
+      points = 200000000; // Reset to $200M
+      errors = 0;
+      step = 0;
+      feedback = null;
+      render();
+    }
+
+    continueBtn.onclick = nextStep;
+    render();
+  </script>
+</body>
+</html>
